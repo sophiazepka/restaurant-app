@@ -1,5 +1,6 @@
 
 var already_found_restaurants = []
+var restaurants_in_range = []
 
 var search_lat = 35.913056
 var search_lon = -79.051977
@@ -31,70 +32,128 @@ async function getRestaurants(lat, lon, rad) {
 // Returns the input list of restaurants, with the already found ones filtered out.
 function filterRestaurants(all_restaurants) {
     return all_restaurants.filter(x => 'id' in x && !already_found_restaurants.includes(x.id))
+    //return all_restaurants.filter(x => 'id' in x && !already_found_restaurants.some(y => 'id' in y && y.id == x.id))
+    //return all_restaurants.filter(x => !already_found_restaurants.includes(x))
+}
+function filterUnvisitedRestaurants(all_restaurants) {
+    return all_restaurants.filter(x => 'id' in x && already_found_restaurants.includes(x.id))
 }
 
 
-function addToFoundRestaurants(restaurant) {
-    if ('id' in x) {
-        already_found_restaurants.push(restaurant.id)
-    }
+function addToFoundRestaurants(id) {
+    // if ('id' in restaurant) {
+    //     already_found_restaurants.push(restaurant.id)
+    // }
+    already_found_restaurants.push(id);
 }
 
 // the function that gets called when the update button is clicked
 async function find_filter_update() {
-    var unfoundlist = document.getElementById("unfoundlist")
-    while (unfoundlist.lastChild) {
-        unfoundlist.removeChild(unfoundlist.lastChild)
-    }
+    clear_list();
 
     // + to convert the strings into numbers
     search_lat = +document.getElementById("latinput").value;
     search_lon = +document.getElementById("loninput").value;
 
-    console.log(search_lat, search_lon);
+    restaurants_in_range = await getRestaurants(search_lat, search_lon, rad);
 
-    var restaurants = await getRestaurants(search_lat, search_lon, rad)
-    var filtered_restaurants = filterRestaurants(restaurants)
+    reload_list();
+}
+
+function clear_list() {
+    var unfoundlist = document.getElementById("unfoundlist")
+    while (unfoundlist.lastChild) {
+        unfoundlist.removeChild(unfoundlist.lastChild)
+    }
+    var foundlist = document.getElementById("foundlist")
+    while (foundlist.lastChild) {
+        foundlist.removeChild(foundlist.lastChild)
+    }
+}
+
+function reload_list() {
+    clear_list();
+
+    var unfoundlist = document.getElementById("unfoundlist")
+    var foundlist = document.getElementById("foundlist")
+    var filtered_restaurants = filterRestaurants(restaurants_in_range)
+    var unvisited_restaurants = filterUnvisitedRestaurants(restaurants_in_range)
 
     filtered_restaurants.forEach(element => {
-        var box_text_prelink = "";
-        var box_text_link = "";
-        var box_text_postlink = "";
-        if ("name" in element.tags) {
-            box_text_prelink += element.tags.name;
-        }
-        else {
-            box_text_prelink += "unnamed"
-        }
-        if ("addr:housenumber" in element.tags && "addr:street" in element.tags) {
-            box_text_prelink += " (" + element.tags["addr:housenumber"] + " " + element.tags["addr:street"] + ")";
-        }
-        if ("opening_hours" in element.tags) {
-            box_text_prelink += " open " + element.tags.opening_hours;
-        }
-        if ("website" in element.tags) {
-            box_text_prelink += " (";
-            box_text_link += element.tags.website;
-            box_text_postlink += ")";
-        }
-        
+        if ("id" in element) {
+            var li = document.createElement("li");
+            var div = document.createElement("div");
+            
+            var button = document.createElement("button");
+            var button_text = document.createTextNode("Mark As Found");
+            button.setAttribute("id", element.id);
+            button.setAttribute("onclick", "mark_as_found(" + element.id + ");")
+            button.appendChild(button_text);
+            div.appendChild(button);
 
-        li = document.createElement("li");
-        div = document.createElement("div");
-        button = document.createElement("button");
-
-        text_prelink = document.createTextNode(box_text_prelink);
-        link = document.createElement("a");
-        link.setAttribute("href", element.tags.website)
-        link_text = document.createTextNode(box_text_link)
-        link.appendChild(link_text);
-        text_postlink = document.createTextNode(box_text_postlink);
-        div.appendChild(text_prelink);
-        div.appendChild(link);
-        div.appendChild(text_postlink);
-        li.appendChild(div);
-        unfoundlist.appendChild(li);
+            var restaurant = restaurant_text(element);
+            div.appendChild(restaurant);
+            
+            li.appendChild(div);
+            unfoundlist.appendChild(li);
+        }
     });
+
+    unvisited_restaurants.forEach(element => {
+        if ("id" in element) {
+            var li = document.createElement("li");
+            var div = document.createElement("div");
+
+            var restaurant = restaurant_text(element);
+            div.appendChild(restaurant);
+            
+            li.appendChild(div);
+            foundlist.appendChild(li);
+        }
+    });
+}
+
+function restaurant_text(element) {
+    var rdiv = document.createElement("div");
+
+            var box_text_prelink = "";
+            var box_text_link = "";
+            var box_text_postlink = "";
+            if ("name" in element.tags) {
+                box_text_prelink += element.tags.name;
+            }
+            else {
+                box_text_prelink += "unnamed"
+            }
+            if ("addr:housenumber" in element.tags && "addr:street" in element.tags) {
+                box_text_prelink += " (" + element.tags["addr:housenumber"] + " " + element.tags["addr:street"] + ")";
+            }
+            if ("opening_hours" in element.tags) {
+                box_text_prelink += " open " + element.tags.opening_hours;
+            }
+            if ("website" in element.tags) {
+                box_text_prelink += " (";
+                box_text_link += element.tags.website;
+                box_text_postlink += ")";
+            }
+
+            text_prelink = document.createTextNode(box_text_prelink);
+            link = document.createElement("a");
+            link.setAttribute("href", element.tags.website)
+            link_text = document.createTextNode(box_text_link)
+            link.appendChild(link_text);
+            text_postlink = document.createTextNode(box_text_postlink);
+            
+            rdiv.appendChild(text_prelink);
+            rdiv.appendChild(link);
+            rdiv.appendChild(text_postlink);
+    
+    return rdiv;
+}
+
+function mark_as_found(id) {
+    addToFoundRestaurants(id)
+    reload_list();
 }
 
 //document.getElementById("find").onclick = find_filter_update
