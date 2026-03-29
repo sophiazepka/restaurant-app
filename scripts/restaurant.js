@@ -2,8 +2,9 @@
 var already_found_restaurants = []
 var restaurants_in_range = []
 
-var search_lat = 35.913056
-var search_lon = -79.051977
+var search_lat = 35.91250632832842
+var search_lon = -79.05127603843898
+
 var rad = 0.025
 
 // uses the Overpass API to get restaurants
@@ -25,8 +26,31 @@ async function getRestaurants(lat, lon, rad) {
         }
     ).then((data) => data.json());
 
+    // sort by straight distance
+    console.log(result.elements[0]);
+    result.elements.sort((a, b) => {
+        var alatlon = getLatLon(a);
+        var blatlon = getLatLon(b);
+        var adist = Math.sqrt(Math.pow(alatlon[0] - lat, 2) + Math.pow(alatlon[1] - lon, 2));
+        var bdist = Math.sqrt(Math.pow(blatlon[0] - lat, 2) + Math.pow(blatlon[1] - lon, 2));
+        return adist - bdist;
+    })
+    console.log(result.elements[0]);
+
     console.log("Found " + result.elements.length + " restaurants.");
     return result.elements;
+}
+
+// Returns [lat, lon] of the given restaurant element.
+function getLatLon(element) {
+    if ("lat" in element && "lon" in element) {
+        return [+element.lat, +element.lon];
+    }
+    if ("center" in element && "lat" in element.center && "lon" in element.center) {
+        return [+element.center.lat, +element.center.lon]
+    }
+    console.log("unable to get lat/lon of " + element);
+    return [0, 0]
 }
 
 // Returns the input list of restaurants, with the already found ones filtered out.
